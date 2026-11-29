@@ -14,6 +14,21 @@ export function recognitionItems(plugin: InkNotebookPlugin, opts: { advanced?: b
   const s = plugin.settings;
   const items: InkSetting[] = [
     {
+      name: "Recognition service",
+      desc: "Local server recognizes your handwriting on your own machine — nothing leaves your network. Azure sends it to Microsoft.",
+      aliases: ["OCR", "self-hosted", "local", "privacy"],
+      control: {
+        type: "dropdown",
+        key: "ocrProvider",
+        options: { local: "Local server (self-hosted)", azure: "Azure AI Vision (cloud)" },
+      },
+    },
+    {
+      name: "Local OCR server",
+      desc: "Address of your own OCR server (e.g. MinerU on your PC), such as http://192.168.10.11:8300. Your tablet must be on the same network.",
+      control: { type: "text", key: "localOcrUrl", placeholder: "http://<computer>:8300", parse: trimmed },
+    },
+    {
       name: "Azure AI Vision",
       desc: "Handwriting recognition with your own key. The free tier (F0) covers 5,000 images per month.",
       aliases: ["OCR", "handwriting", "Azure"],
@@ -77,7 +92,8 @@ export function recognitionItems(plugin: InkNotebookPlugin, opts: { advanced?: b
             try {
               const png = await testImagePng();
               const r = await plugin.ocr.testConnection(png);
-              status.setText(`✓ Connected (API ${r.api}). Azure read: "${r.text || "(nothing)"}"`);
+              const who = r.api === "local" ? "Local server" : `Azure (API ${r.api})`;
+              status.setText(`✓ Connected. ${who} read: "${r.text || "(nothing)"}"`);
               status.addClass("is-ok");
               void plugin.processQueue();
             } catch (e) {

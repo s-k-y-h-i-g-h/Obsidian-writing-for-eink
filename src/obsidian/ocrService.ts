@@ -3,6 +3,7 @@ import { mapOcrResult, type OcrLine } from "../core/ocrTypes";
 import { imageRectToScene, type OcrUnit } from "../core/rasterPlan";
 import type { SceneElement } from "../core/scene";
 import { AzureHttpError, isApiUnavailable, isOnline, OfflineError, recognize, type ApiVersion } from "./azureClient";
+import { recognizeLocal } from "./localOcrClient";
 import { renderStrokesPng } from "./rasterizer";
 import { isOcrConfigured, type InkSettings } from "../settings";
 
@@ -117,9 +118,12 @@ export class OcrService {
     return s.azureDetectedApi || "v4";
   }
 
-  /** Recognise one image with the user's Azure resource (automatic API detection). */
+  /** Recognise one image with the user's chosen service. */
   private async recognizePng(png: ArrayBuffer): Promise<OcrLine[] | null> {
     const s = this.getSettings();
+    if (s.ocrProvider === "local") {
+      return await recognizeLocal(png, { url: s.localOcrUrl, timeoutMs: Math.max(60000, s.transcribeTimeoutSec * 1000) });
+    }
     const cfg = {
       endpoint: s.azureEndpoint,
       key: s.azureKey,
@@ -222,8 +226,12 @@ export class OcrService {
   }
 
   /** Check endpoint and key with a tiny test image. Returns the working API version. */
-  async testConnection(png: ArrayBuffer): Promise<{ api: ApiVersion; text: string }> {
+  async testConnection(png: ArrayBuffer): Promise<{ api: string; text: string }> {
     const s = this.getSettings();
+    if (s.ocrProvider === "local") {
+      const lines = await recognizeLocal(png, { url: s.localOcrUrl, timeoutMs: Math.max(60000, s.transcribeTimeoutSec * 1000) });
+      return { api: "local", text: lines.map((l) => l.text).join(" ") };
+    }
     const base = {
       endpoint: s.azureEndpoint,
       key: s.azureKey,

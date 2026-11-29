@@ -7,6 +7,8 @@ import { DEFAULT_TOOL_STATE, type FitMode, type PenButtonAction, type ToolState,
 import type { ToolbarPosition } from "./ink/ui/toolbar";
 
 export type AzureApi = "auto" | "v4" | "v3.2";
+/** Where handwriting is recognised: Microsoft's cloud or a server on your own network. */
+export type OcrProvider = "local" | "azure";
 export type EinkMode = "auto" | "on" | "off";
 /** Chrome's low-latency canvas for the ink page; auto: not on e-ink screens. */
 export type LowLatencyMode = "auto" | "on" | "off";
@@ -47,6 +49,9 @@ export interface InkSettings {
   dailyInk: DailyInk;
 
   // ---- handwriting recognition ----
+  ocrProvider: OcrProvider;
+  /** Base url of your self-hosted OCR server, e.g. http://192.168.10.11:8300 */
+  localOcrUrl: string;
   azureEndpoint: string;
   azureKey: string;
   azureApi: AzureApi;
@@ -121,6 +126,8 @@ export const DEFAULT_SETTINGS: InkSettings = {
   keepNamesInSync: true,
   dailyInk: "off",
 
+  ocrProvider: "local",
+  localOcrUrl: "http://192.168.10.11:8300",
   azureEndpoint: "",
   azureKey: "",
   azureApi: "auto",
@@ -200,6 +207,8 @@ export function loadSettings(raw: unknown): InkSettings {
     keepNamesInSync: bool(r.keepNamesInSync, d.keepNamesInSync),
     dailyInk: oneOf(r.dailyInk, ["off", "attach", "open"] as const, d.dailyInk),
 
+    ocrProvider: oneOf(r.ocrProvider, ["local", "azure"] as const, d.ocrProvider),
+    localOcrUrl: str(r.localOcrUrl, d.localOcrUrl).trim(),
     azureEndpoint: str(r.azureEndpoint, d.azureEndpoint).trim(),
     azureKey: str(r.azureKey, d.azureKey).trim(),
     azureApi: oneOf(r.azureApi, ["auto", "v4", "v3.2"] as const, d.azureApi),
@@ -285,6 +294,7 @@ export function loadTools(raw: unknown): ToolState {
 }
 
 export function isOcrConfigured(s: InkSettings): boolean {
+  if (s.ocrProvider === "local") return !!s.localOcrUrl;
   return !!s.azureEndpoint && !!s.azureKey;
 }
 
